@@ -12,103 +12,81 @@
 import SwiftUI
 
 struct OpportunityView: View {
-    let opportunity: Opportunity
     @EnvironmentObject var viewModel: GameViewModel
+    @Environment(\.presentationMode) var presentationMode
     
-    // This property holds the specific opportunity to display
-    //let opportunity: Opportunity
+    // The view now receives a 'Card' object from the new backend
+    let card: Card
 
     var body: some View {
-        ZStack {
-            // Dimming background
-            Color.black.opacity(0.3).edgesIgnoringSafeArea(.all)
-
-            // Main pop-up card
-            VStack(spacing: 0) {
-                // Top section with details
-                VStack(alignment: .leading, spacing: 16) {
-                    // Image
-                    HStack {
-                        Spacer()
-                        Image(systemName: "house")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 60, height: 60)
-                            .foregroundStyle(.purple)
-                        Spacer()
-                    }
-                    
-                    // Title (now uses dynamic data)
-                    Text(opportunity.name)
-                        .textCase(.uppercase)
-                        .foregroundColor(.purple)
-                        .font(.title)
-                        .fontWeight(.bold)
-                    
-                    // Description (now uses dynamic data)
-                    Text(opportunity.description)
-                        .fontWeight(.bold)
-                
-                    // Price Info (now uses dynamic data)
-                    VStack(alignment: .leading) {
-                        Text("Cost: $\(Int(opportunity.cost))")
-                        Text("Cashflow: $\(Int(opportunity.cashFlow))")
-                    }
-                    .fontWeight(.bold)
-                }
-                .padding()
-                .frame(width: 350, height: 400)
-                .background(Color.white.opacity(0.9))
-                .cornerRadius(16)
-                .shadow(radius: 10)
-
-                // Bottom section with action buttons
+        VStack(spacing: 20) {
+            // MARK: - Card Details
+            Text(card.title.en) // Using the new LocalizedText model
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .multilineTextAlignment(.center)
+            
+            Text(card.desc.en)
+                .font(.body)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            
+            Divider()
+            
+            // MARK: - Financial Info
+            VStack(spacing: 10) {
                 HStack {
-                    // BUY button
-                    Button {
-                        viewModel.buyOpportunity()
-                    } label: {
-                        Text("BUY")
-                            .foregroundStyle(.purple)
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .frame(width: 110, height: 60)
-                            .background(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .padding()
-                    
+                    Text("Cost:")
                     Spacer()
-                    
-                    // PASS button
-                    Button {
-                        viewModel.passOpportunity()
-                    } label: {
-                        Text("PASS")
-                            .foregroundStyle(.purple)
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .frame(width: 110, height: 60)
-                            .background(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .padding()
+                    Text("$\(card.cost)")
                 }
-                .frame(width: 350, height: 100)
+                .font(.title2)
+                
+                // Displaying the first effect of the card (e.g., passive income)
+                if let effect = card.effects.first {
+                    HStack {
+                        Text("\(effect.kind.rawValue.capitalized):")
+                        Spacer()
+                        Text("$\(effect.delta)")
+                    }
+                    .font(.headline)
+                }
+            }
+            
+            Spacer()
+            
+            // MARK: - Action Buttons
+            HStack(spacing: 30) {
+                Button("Buy") {
+                    viewModel.buyPending() // Calls the new ViewModel function
+                    presentationMode.wrappedValue.dismiss() // Closes the sheet
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                
+                Button("Pass") {
+                    viewModel.passPending() // Calls the new ViewModel function
+                    presentationMode.wrappedValue.dismiss() // Closes the sheet
+                }
+                .buttonStyle(.bordered)
             }
         }
+        .padding(30)
     }
 }
 
-// MARK: - Preview Provider
-#Preview {
-    // Create a sample opportunity just for the preview to work
-    let sampleOpportunity = Opportunity(name: "Condo for sale - 2BR/1BA",
-                                        description: "Parents selling 2/1 condo used by their child...",
-                                        cost: 40000,
-                                        cashFlow: 140)
-    
-    // Pass the sample data to the view
-    OpportunityView(opportunity: sampleOpportunity)
-        .environmentObject(GameViewModel()) // Also provide a mock ViewModel
+// The preview needs to be updated to use a sample 'Card'
+struct OpportunityView_Previews: PreviewProvider {
+    static var previews: some View {
+        let sampleCard = Card(id: "PREVIEW_CARD", type: .smallDeal,
+                              title: .init(en: "Sample Deal", vi: ""),
+                              desc: .init(en: "This is a sample description.", vi: ""),
+                              cost: 1000,
+                              effects: [CardEffect(kind: .passive, delta: 100, tag: nil)],
+                              tags: [], weight: 1)
+        
+        OpportunityView(card: sampleCard)
+            // Provide a temporary GameViewModel for the preview
+            .environmentObject(GameViewModel())
+    }
 }

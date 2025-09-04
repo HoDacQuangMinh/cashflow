@@ -6,7 +6,7 @@
   Author: Ho Dac Quang Minh
   ID: s3893444
   Created  date: 20/08/2025
-  Last modified: 23/08/2025
+  Last modified: 20/08/2025
   Acknowledgement: Acknowledge the resources that you use here.
 */
 import SwiftUI
@@ -19,14 +19,16 @@ struct ContentView: View {
         // Check the ViewModel's property to see if a user is logged in.
         if authViewModel.userIsLoggedIn {
             // If logged in, show the main menu.
-            // We pass the viewModel down so the menu can perform logout.
+            // pass the viewModel down so the menu can perform logout.
             MenuView()
                 .environmentObject(authViewModel)
         } else {
             // If not logged in, show the login screen.
-            // We pass the viewModel down so the login view can perform login/signup.
+            // pass the viewModel down so the login view can perform login/signup.
             LoginView()
                 .environmentObject(authViewModel)
+            
+            
         }
     }
 }

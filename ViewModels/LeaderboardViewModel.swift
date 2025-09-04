@@ -7,12 +7,6 @@
 import Foundation
 
 
-struct ScoreTrend: Identifiable {
-    let id = UUID()
-    let month: String
-    let score: Double
-}
-
 class LeaderboardViewModel: ObservableObject {
     
     // MARK: - Published Properties for the View

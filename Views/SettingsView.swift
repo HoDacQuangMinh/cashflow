@@ -10,72 +10,225 @@
   Acknowledgement: Acknowledge the resources that you use here.
 */
 import SwiftUI
+import PhotosUI
 
 struct GameSettingsView: View {
-    // @AppStorage saves the value to UserDefaults, so it persists across app launches.
-    @AppStorage("gameDifficulty") private var gameDifficulty: String = "Medium"
-    @AppStorage("isDarkMode") private var isDarkMode: Bool = false
-    @AppStorage("language") private var language: String = "en"
-
-    let difficulties = ["Easy", "Medium", "Hard"]
-    let languages = ["en", "vi"] // English and Vietnamese
-
-    var body: some View {
-        NavigationView {
-            Form {
-                // MARK: - Difficulty Settings
-                Section(header: Text("Game Difficulty")) {
-                    Picker("Select Difficulty", selection: $gameDifficulty) {
-                        ForEach(difficulties, id: \.self) {
-                            Text($0)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    
-                    Text(difficultyDescription)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                
-                // MARK: - Appearance Settings
-                Section(header: Text("Appearance")) {
-                    Toggle("Enable Dark Theme", isOn: $isDarkMode)
-                }
-                
-                // MARK: - Language Settings
-                Section(header: Text("Language")) {
-                    Picker("Select Language", selection: $language) {
-                        ForEach(languages, id: \.self) { lang in
-                            Text(lang == "en" ? "English" : "Tiếng Việt").tag(lang)
-                        }
-                    }
-                    // Using .inline, but you could change to .menu for a dropdown style
-                    .pickerStyle(.inline)
-                }
-            }
-            .navigationTitle("Settings")
-        }
-        // This modifier applies the theme to the entire app window
-        .preferredColorScheme(isDarkMode ? .dark : .light)
-    }
+    @Environment(\.presentationMode) var presentationMode
     
-    // Provides a description based on the selected difficulty
+    // Using @AppStorage to save settings automatically
+    @AppStorage("playerName") private var playerName: String = "Player 1"
+    @AppStorage("gameDifficulty") private var selectedDifficulty: String = "Medium"
+    @AppStorage("isDarkMode") private var isDarkMode: Bool = false
+    @AppStorage("appLanguage") private var selectedLanguage: String = "English" // Language preference
+    
+    // State for avatar selection
+    @State private var avatarItem: PhotosPickerItem? = nil
+    @State private var avatarImage: Image? = nil
+
+    let difficultyLevels = ["Easy", "Medium", "Hard"]
+    let languages = ["English", "Tiếng Việt"] // Available languages
+    
     var difficultyDescription: String {
-        switch gameDifficulty {
+        switch selectedDifficulty {
         case "Easy":
-            return "Start with more cash and face fewer challenging events. Great for learning."
+            return "A relaxed pace. You'll start with more cash and encounter more positive opportunities. Perfect for learning the ropes!"
         case "Medium":
-            return "A balanced experience with standard starting cash and events."
+            return "The standard experience. A balanced mix of challenges and opportunities, just like the real world."
         case "Hard":
-            return "Start with less cash and face more frequent, costly events. A true challenge."
+            return "For seasoned players! You'll start with less cash and face tougher financial hurdles. A true test of your strategy."
         default:
             return ""
         }
     }
+    
+    var body: some View {
+        ZStack {
+            // MARK: - Themed Background
+            LinearGradient(colors: [Color(red: 0.1, green: 0.2, blue: 0.3), Color(red: 0.3, green: 0.1, blue: 0.4)], startPoint: .top, endPoint: .bottom)
+                .edgesIgnoringSafeArea(.all)
+            
+            VStack(spacing: 15) {
+                // MARK: - Custom Header
+                HStack {
+                    Button {
+                        presentationMode.wrappedValue.dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left.circle.fill")
+                            .font(.title)
+                            .foregroundColor(.white.opacity(0.8))
+                    }
+                    Spacer()
+                    Text("SETTINGS")
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button("Save") {
+                        // Logic to save profile changes would go here
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                    .font(.headline)
+                    .foregroundColor(.accentColor)
+                }
+                .padding()
+
+                ScrollView {
+                    VStack(spacing: 20) {
+                        // MARK: - Profile Card
+                        SettingsCardView(title: "Player Profile", icon: "person.fill") {
+                            HStack(spacing: 20) {
+                                PhotosPicker(selection: $avatarItem, matching: .images) {
+                                    VStack {
+                                        if let avatarImage {
+                                            avatarImage
+                                                .resizable()
+                                                .scaledToFill()
+                                                .frame(width: 80, height: 80)
+                                                .clipShape(Circle())
+                                        } else {
+                                            Image(systemName: "person.circle.fill")
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(width: 80, height: 80)
+                                                .foregroundColor(.gray)
+                                        }
+                                        Text("Change")
+                                            .font(.caption)
+                                    }
+                                }
+                                .onChange(of: avatarItem) { _, newItem in
+                                    Task {
+                                        if let data = try? await newItem?.loadTransferable(type: Data.self),
+                                           let uiImage = UIImage(data: data) {
+                                            avatarImage = Image(uiImage: uiImage)
+                                        }
+                                    }
+                                }
+                                
+                                TextField("Player Name", text: $playerName)
+                                    .padding()
+                                    .background(.black.opacity(0.2))
+                                    .cornerRadius(10)
+                                    .colorScheme(.dark)
+                            }
+                        }
+
+                        // MARK: - Game Settings Card
+                        SettingsCardView(title: "Game", icon: "gamecontroller.fill") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Difficulty")
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                                
+                                HStack(spacing: 10) {
+                                    ForEach(difficultyLevels, id: \.self) { level in
+                                        DifficultyButton(level: level, selectedLevel: $selectedDifficulty)
+                                    }
+                                }
+                                
+                                Text(difficultyDescription)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                    .padding(.top, 5)
+                            }
+                        }
+                        
+                        // MARK: - Language Card (NEW)
+                        SettingsCardView(title: "Language", icon: "globe") {
+                            Picker("Language", selection: $selectedLanguage) {
+                                ForEach(languages, id: \.self) { lang in
+                                    Text(lang).tag(lang)
+                                }
+                            }
+                            .pickerStyle(SegmentedPickerStyle())
+                        }
+
+                        // MARK: - Appearance Card
+                        SettingsCardView(title: "Appearance", icon: "sparkles") {
+                            Toggle(isOn: $isDarkMode) {
+                                Text("Enable Dark Mode")
+                            }
+                            .tint(.accentColor)
+                        }
+                    }
+                    .padding()
+                }
+            }
+        }
+        .navigationBarHidden(true)
+        .preferredColorScheme(isDarkMode ? .dark : .light)
+    }
 }
+
+// MARK: - Custom Difficulty Button
+struct DifficultyButton: View {
+    let level: String
+    @Binding var selectedLevel: String
+    
+    private var isSelected: Bool {
+        level == selectedLevel
+    }
+    
+    private var color: Color {
+        switch level {
+        case "Easy": return .green
+        case "Medium": return .orange
+        case "Hard": return .red
+        default: return .gray
+        }
+    }
+    
+    var body: some View {
+        Button(action: {
+            selectedLevel = level
+        }) {
+            VStack {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                Text(level)
+                    .font(.headline)
+                    .fontWeight(.bold)
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
+            .foregroundColor(isSelected ? .white : .secondary)
+            .background(isSelected ? color.opacity(0.8) : Color.black.opacity(0.2))
+            .cornerRadius(15)
+            .animation(.spring(), value: isSelected)
+        }
+    }
+}
+
+
+// MARK: - Reusable Settings Card Helper
+struct SettingsCardView<Content: View>: View {
+    let title: String
+    let icon: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.headline)
+                Text(title)
+                    .font(.headline)
+                    .fontWeight(.bold)
+            }
+            .foregroundColor(.secondary)
+            
+            content
+        }
+        .padding()
+        .background(.regularMaterial)
+        .cornerRadius(20)
+    }
+}
+
 
 struct GameSettingsView_Previews: PreviewProvider {
     static var previews: some View {
         GameSettingsView()
     }
 }
+

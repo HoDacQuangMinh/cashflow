@@ -1,9 +1,14 @@
-//
-//  LoginView.swift
-//  cashflow
-//
-//  Created by Minh Quang on 21/8/25.
-//
+/*
+  RMIT University Vietnam
+  Course: COSC3062|COSC3063 iPhone Software Engineering
+  Semester: 2025B
+  Assessment: Assignment 2
+  Author: Nguyen Ngoc Minh Thu
+  ID: s394127
+  Created  date: 19/08/2025
+  Last modified: 23/08/2025
+  Acknowledgement: Acknowledge the resources that you use here.
+*/
 import SwiftUI
 
 struct LoginView: View {

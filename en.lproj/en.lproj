@@ -1,0 +1,16 @@
+"settings_title" = "Settings";
+"button_save" = "Save";
+"profile_card_title" = "Player Profile";
+"button_change" = "Change";
+"game_card_title" = "Game";
+"difficulty_label" = "Difficulty";
+"easy" = "Easy";
+"medium" = "Medium";
+"hard" = "Hard";
+"difficulty_easy_desc" = "A relaxed pace. You’ll start with more cash and encounter more positive opportunities. Perfect for learning!";
+"difficulty_medium_desc" = "The standard experience. A balanced mix of challenges and opportunities, just like the real world.";
+"difficulty_hard_desc" = "For seasoned players! You’ll start with less cash and face tougher financial obstacles. A true test of your strategy.";
+"language_card_title" = "Language";
+"appearance_card_title" = "Appearance";
+"enable_dark_mode" = "Enable Dark Mode";
+

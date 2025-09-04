@@ -12,56 +12,78 @@
 import SwiftUI
 
 struct FinancialStatementView: View {
+    @EnvironmentObject var viewModel: GameViewModel
+    @Environment(\.presentationMode) var presentationMode
+
     var body: some View {
-        ScrollView {
-            LazyVStack {
-                // MARK: -
-                VStack(spacing: 12) {
-                    Text("INCREASE PASSIVE INCOME TO ESCAPE THE RAT RACE")
-                    
+        NavigationView {
+            Form {
+                let player = viewModel.player
+                let profession = viewModel.profession
+                
+                // MARK: - Goal Section
+                Section(header: Text("Goal: Escape the Rat Race")) {
                     VStack(alignment: .leading) {
-                        Text("TOTAL EXPENSES: $2,870")
-                        // Bar
-                        Text("PASSIVE INCOME: $0")
+                        Text("Passive Income: $\(player.passiveIncome)")
+                        ProgressView(value: Double(player.passiveIncome), total: Double(player.fixedExpenses))
+                        Text("Total Expenses: $\(player.fixedExpenses)")
                     }
-                    
-                    
-                    
-                    // MARK: - FINANCE INFO
-                    VStack {
-                        HStack {
-                            Text("CASH:")
-                            Spacer()
-                            Text("$400")
-                        }
-                        
-                        HStack {
-                            Text("CASH:")
-                            Spacer()
-                            Text("$400")
-                        }
-                        
-                        HStack {
-                            Text("CASH:")
-                            Spacer()
-                            Text("$400")
-                        }
-                        
-                        Divider()
-                        
-                        HStack {
-                            Text("CASH:")
-                            Spacer()
-                            Text("$400")
+                }
+                
+                // MARK: - Income Section
+                Section(header: Text("Income")) {
+                    HStack {
+                        Text("Salary")
+                        Spacer()
+                        Text("$\(profession?.salary ?? 0)")
+                    }
+                    HStack {
+                        Text("Passive Income")
+                        Spacer()
+                        Text("$\(player.passiveIncome)")
+                    }
+                    HStack {
+                        Text("TOTAL INCOME")
+                            .fontWeight(.bold)
+                        Spacer()
+                        Text("$\((profession?.salary ?? 0) + player.passiveIncome)")
+                            .fontWeight(.bold)
+                    }
+                }
+                
+                // MARK: - Expenses Section
+                Section(header: Text("Expenses")) {
+                    HStack {
+                        Text("Taxes, Rent, etc.")
+                        Spacer()
+                        Text("$\(player.fixedExpenses)")
+                    }
+                }
+                
+                // MARK: - Assets Section
+                Section(header: Text("Assets (Owned Cards)")) {
+                    if player.ownedAssets.isEmpty {
+                        Text("No assets yet. Go buy some!")
+                    } else {
+                        ForEach(player.ownedAssets, id: \.self) { cardId in
+                            if let card = viewModel.catalog.cardsById[cardId] {
+                                Text(card.title.en)
+                            }
                         }
                     }
                 }
             }
+            .navigationTitle("Financial Statement")
+            .navigationBarItems(trailing: Button("Done") {
+                presentationMode.wrappedValue.dismiss()
+            })
         }
     }
 }
 
-#Preview {
-    FinancialStatementView()
+struct FinancialStatementView_Previews: PreviewProvider {
+    static var previews: some View {
+        FinancialStatementView()
+            .environmentObject(GameViewModel())
+    }
 }
-

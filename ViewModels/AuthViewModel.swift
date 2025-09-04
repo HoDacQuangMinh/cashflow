@@ -7,7 +7,6 @@
 //MOCK
 import Foundation
 import Combine
-// We don't need to import FirebaseAuth anymore
 // import FirebaseAuth
 
 @MainActor
@@ -28,7 +27,6 @@ class AuthViewModel: ObservableObject {
     // MARK: - Initialization
     
     init() {
-        // The Firebase listener that caused the crash has been removed.
         // authStateHandler = Auth.auth().addStateDidChangeListener { ... }
     }
     

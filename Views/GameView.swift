@@ -1,9 +1,20 @@
+/*
+  RMIT University Vietnam
+  Course: COSC3062|COSC3063 iPhone Software Engineering
+  Semester: 2025B
+  Assessment: Assignment 2
+  Author: Ho Dac Quang Minh
+  ID: s3893444
+  Created  date: 20/08/2025
+  Last modified: 20/08/2025
+  Acknowledgement: Acknowledge the resources that you use here.
+*/
 import SwiftUI
 
 struct GameView: View {
-    // GameViewModel
+    // This now uses your new, advanced GameViewModel
     @StateObject private var viewModel = GameViewModel()
-    @Environment(\.presentationMode) var presentationMode 
+    @Environment(\.presentationMode) var presentationMode
 
     var body: some View {
         ZStack {
@@ -12,31 +23,27 @@ struct GameView: View {
             LinearGradient(colors: [Color.accentColor.opacity(0.2), .clear], startPoint: .top, endPoint: .bottom)
                 .edgesIgnoringSafeArea(.all)
             
-            VStack(spacing: 20) {
-                // MARK: - Custom Header with Back Button
+            VStack {
+                // MARK: - Header
                 HStack {
                     Button {
-                        presentationMode.wrappedValue.dismiss() // This action goes back to the menu
+                        presentationMode.wrappedValue.dismiss()
                     } label: {
                         Image(systemName: "chevron.left.circle.fill")
                             .font(.title)
                             .foregroundColor(.secondary)
                     }
-                    
                     Spacer()
-                    
                     Text("CASHFLOW")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
                         .foregroundColor(.primary)
-                    
                     Spacer()
-                    
-                    // Placeholder to keep the title perfectly centered
+                    // Placeholder for alignment
                     Image(systemName: "chevron.left.circle.fill").opacity(0)
                 }
-                .padding(.horizontal)
+                .padding()
 
-                // MARK: - 2D Game Board
+                // MARK: - Game Board
                 GameBoardView(
                     board: viewModel.catalog.board.ratRace,
                     player: viewModel.player
@@ -46,17 +53,16 @@ struct GameView: View {
                 FinancialStatementHUD(player: viewModel.player, profession: viewModel.profession)
                 
                 Spacer()
-                
-                // MARK: - Player Action Controls
-                PlayerActionView()
-                    .padding(.bottom)
             }
-            
         }
         .environmentObject(viewModel)
         .sheet(item: $viewModel.pendingCard) { card in
             OpportunityView(card: card)
-                .environmentObject(viewModel)
+                .environmentObject(viewModel) // Pass the environment object to the sheet
+        }
+        .sheet(isPresented: $viewModel.showLoanSheet) {
+            LoanView()
+                .environmentObject(viewModel) // Pass the environment object to the sheet
         }
         .onAppear {
             AudioManager.shared.playMusic(fileName: .game)
@@ -65,8 +71,10 @@ struct GameView: View {
     }
 }
 
-// MARK: - Game Board
+
+// MARK: - Game Board and Player Piece Views
 struct GameBoardView: View {
+    @EnvironmentObject var viewModel: GameViewModel
     let board: BoardLoop
     let player: PlayerState
     
@@ -84,9 +92,11 @@ struct GameBoardView: View {
     
     var body: some View {
         ZStack {
+            // Board background
             RoundedRectangle(cornerRadius: 20)
-                .fill(.regularMaterial) // Adaptive material
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.primary.opacity(0.2), lineWidth: 1))
+                .fill(.regularMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+                .shadow(radius: 5)
 
             // Draw board spaces
             ForEach(0..<totalSpaces, id: \.self) { index in
@@ -100,12 +110,16 @@ struct GameBoardView: View {
             // Draw player piece
             Image(systemName: "figure.walk.circle.fill")
                 .font(.system(size: 35))
-                .foregroundColor(.blue) // Player color can be added later
-                .background(Circle().fill(Color(UIColor.systemBackground))) // Adaptive background
-                .clipShape(Circle())
-                .shadow(radius: 3)
+                .foregroundColor(.accentColor)
+                .background(Circle().fill(.white))
+                .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
                 .position(position(for: player.positionIndex))
                 .animation(.spring(response: 0.6, dampingFraction: 0.6), value: player.positionIndex)
+            
+            // Central Player Action Controls
+            PlayerActionView()
+                 // Use padding to ensure controls fit inside the board's empty center
+                .padding(squareSize + 15)
         }
         .frame(width: CGFloat(horizontalSpaces) * squareSize + 20,
                height: CGFloat(verticalSpaces) * squareSize + 20)
@@ -119,10 +133,12 @@ struct GameBoardView: View {
         let rightEnd = topEnd + verticalSpaces - 1
         let bottomEnd = rightEnd + horizontalSpaces - 1
         var x: CGFloat = 0, y: CGFloat = 0
+        
         if index <= topEnd { x = CGFloat(index) * squareSize; y = 0 }
         else if index <= rightEnd { x = width; y = CGFloat(index - topEnd) * squareSize }
         else if index <= bottomEnd { x = width - (CGFloat(index - rightEnd) * squareSize); y = height }
         else { x = 0; y = height - (CGFloat(index - bottomEnd) * squareSize) }
+        
         return CGPoint(x: x + halfSquare + 10, y: y + halfSquare + 10)
     }
     
@@ -137,6 +153,7 @@ struct GameBoardView: View {
     }
 }
 
+
 // MARK: - Financial HUD
 struct FinancialStatementHUD: View {
     let player: PlayerState
@@ -145,18 +162,18 @@ struct FinancialStatementHUD: View {
     var body: some View {
         VStack(spacing: 8) {
             Text("FINANCIAL STATEMENT")
-                .font(.headline)
-                .fontWeight(.bold)
-                .foregroundColor(.secondary) // Adaptive color
+                .font(.headline).fontWeight(.bold)
+                .foregroundColor(.secondary)
             
             FinancialBarRow(icon: "arrow.down", title: "Income", value: profession?.salary ?? 0)
             FinancialBarRow(icon: "arrow.up", title: "Expenses", value: player.fixedExpenses)
             FinancialBarRow(icon: "arrow.left.arrow.right", title: "Cashflow", value: (profession?.salary ?? 0) - player.fixedExpenses)
+            FinancialBarRow(icon: "banknote", title: "Debt", value: player.bankLoan)
             FinancialBarRow(icon: "dollarsign", title: "Cash", value: player.cash)
         }
         .font(.subheadline.weight(.semibold))
         .padding()
-        .background(.thinMaterial) // Adaptive material
+        .background(.regularMaterial)
         .cornerRadius(20)
         .padding(.horizontal)
     }
@@ -174,7 +191,7 @@ struct FinancialBarRow: View {
             Spacer()
             Text("$\(value)")
         }
-        .foregroundColor(.primary) // Adaptive color
+        .foregroundColor(.primary)
     }
 }
 
@@ -186,40 +203,49 @@ struct PlayerActionView: View {
         VStack {
             switch viewModel.engine.phase {
             case .idle:
+                Text("Ready to Roll!")
+                    .font(.headline).fontWeight(.bold).foregroundColor(.primary)
+                
+                HStack {
+                    Button("Repay") { viewModel.showLoanSheet = true }
+                        .buttonStyle(GameCenterButtonStyle(color: .orange))
+                    
+                    Button("Borrow") { viewModel.showLoanSheet = true }
+                        .buttonStyle(GameCenterButtonStyle(color: .blue))
+                }
+                
                 Button("Roll Dice") { viewModel.rollMoveResolve() }
-                    .buttonStyle(GameActionButtonStyle(color: .green))
+                    .buttonStyle(GameCenterButtonStyle(color: .green))
+
             case .resolved:
                 Button("End Turn") { viewModel.endTurn() }
-                    .buttonStyle(GameActionButtonStyle(color: .gray))
+                    .buttonStyle(GameCenterButtonStyle(color: .gray))
+            
             case .awaitingDecision:
-                Text("Make your decision on the card...")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
+                Text("Make a decision...")
+                    .font(.headline).foregroundColor(.secondary)
+            
             default:
                 Text("Rolling...")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-                    .disabled(true)
+                    .font(.headline).foregroundColor(.secondary)
             }
         }
-        .padding()
     }
 }
 
 // MARK: - Custom Button Style
-struct GameActionButtonStyle: ButtonStyle {
+struct GameCenterButtonStyle: ButtonStyle {
     var color: Color = .blue
     
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .fontWeight(.bold)
-            .padding()
+            .font(.headline).fontWeight(.bold)
+            .padding(10)
             .frame(maxWidth: .infinity)
             .foregroundColor(.white)
             .background(color)
-            .cornerRadius(15)
-            .shadow(color: color.opacity(0.5), radius: 10, y: 5)
+            .cornerRadius(10)
+            .shadow(color: color.opacity(0.4), radius: 3, y: 2)
             .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
     }
 }
@@ -230,4 +256,5 @@ struct GameView_Previews: PreviewProvider {
         GameView()
     }
 }
+
 

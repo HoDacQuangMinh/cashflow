@@ -1,172 +1,151 @@
-
 import Foundation
 
 // MARK: - Effects emitted to the UI layer
-// The engine never draws UI. It returns Effects so the UI can animate/toast.
 public enum Effect {
-    case moved(to: Int)              // board position changed
-    case cashDelta(Int)              // cash +/-
-    case passiveDelta(Int)           // passive income +/-
-    case expenseFixedDelta(Int)      // fixed expenses +/-
-    case skipTurns(Int)              // set skip turns (e.g., job loss)
-    case enteredFastTrack            // crossed Rat Race threshold
-    case victory                     // final win condition met
-    case message(String)             // for logs/toasts
+    case moved(to: Int)
+    case cashDelta(Int)
+    case passiveDelta(Int)
+    case expenseFixedDelta(Int)
+    case skipTurns(Int)
+    case enteredFastTrack
+    case victory
+    case message(String)
 }
 
-// MARK: - Player input the UI can send into the engine
-// Things to register when the player click on the UI
+// MARK: - Player input
 public enum PlayerAction {
     case rollDice
-    case buy(cardId: String)         // confirm purchase for pending deal/dream
-    case pass(cardId: String)        // decline pending deal/dream
-    case endTurn                     // advance to next turn (resets phase)
+    case buy(cardId: String)
+    case pass(cardId: String)
+    case takeLoan(amount: Int)
+    case repayLoan(amount: Int)
+    case endTurn
 }
 
-// Turn phases prevent illegal sequences (e.g., move before roll).
+// MARK: - Turn phases
 public enum TurnPhase: Equatable {
-    case idle                        // waiting to roll
-    case rolled(steps: Int)          // dice result known
-    case landed(SpaceType)           // landed on a space; ready to resolve
-    case awaitingDecision(cardId: String) // waiting for Buy/Pass
-    case resolved                    // resolution done; need endTurn to return to idle
+    case idle
+    case rolled(steps: Int)
+    case landed(SpaceType)
+    case awaitingDecision(cardId: String)
+    case resolved
 }
 
-// Expose a minimal API so UI can drive turns.
+// MARK: - Game Engine Protocol
 public protocol GameEngineType {
     var phase: TurnPhase { get }
-    var playerSnapshot: PlayerState { get }    // read-only for UI debug/hud
-    var pendingDecisionCard: Card? { get }     // nil unless awaiting Buy/Pass
-    mutating func rollDice() -> (steps: Int, effects: [Effect])
-    mutating func move(by steps: Int) -> [Effect]
-    mutating func resolveLanding() -> (effects: [Effect], pendingDecisionCardId: String?)
-    mutating func apply(action: PlayerAction) -> [Effect]
+    var playerSnapshot: PlayerState { get }
+    var pendingDecisionCard: Card? { get }
+    mutating func rollDice() -> (d1: Int, d2: Int, effects: [Effect]?)
+    mutating func move(by steps: Int) -> [Effect]?
+    mutating func resolveLanding() -> (effects: [Effect]?, pendingCardId: String?, pendingEvent: (any GameEvent)?)
+    mutating func apply(action: PlayerAction) -> [Effect]?
 }
 
-// MARK: - Engine implementation
+// MARK: - Game Engine Implementation
 public struct GameEngine: GameEngineType {
     private var catalog: GameCatalog
-    // Mutable runtime state (persist this to save progress).
-    private(set) public var state: GameState
-
-    // Cached board loops for speed
-    private var rr: [BoardSpace]
-    private var ft: [BoardSpace]
-
-    // Turn flow control
-    private(set) public var phase: TurnPhase = .idle
-
-    // Deterministic RNG
+    private var eventManager: EventManager
+    public private(set) var state: GameState
+    public private(set) var phase: TurnPhase = .idle
     private var rng: SplitMix64
-
-    // MARK: Init + validation
-    public init(catalog: GameCatalog, initial state: GameState) {
-        
-        // Basic data integrity checks help catch JSON/content mistakes early.
+    private var rr: [BoardSpace] { catalog.board.ratRace.spaces }
+    private var ft: [BoardSpace] { catalog.board.fastTrack.spaces }
+    
+    init(catalog: GameCatalog, initial state: GameState, eventManager: EventManager) {
         precondition(catalog.professionsById[state.player.professionId] != nil, "Unknown professionId")
         self.catalog = catalog
         self.state = state
-        self.rr = catalog.board.ratRace.spaces
-        self.ft = catalog.board.fastTrack.spaces
+        self.eventManager = eventManager
         self.rng = SplitMix64(seed: state.rngSeed)
 
-        // If Design forgot to set player.fixedExpenses from profession, auto-correct on startup.
         if let prof = catalog.professionsById[state.player.professionId],
            state.player.fixedExpenses <= 0 {
             self.state.player.fixedExpenses = prof.fixedExpenses
         }
     }
 
-    // Easy HUD accessors for UI/tests
     public var playerSnapshot: PlayerState { state.player }
     public var pendingDecisionCard: Card? {
         if case .awaitingDecision(let id) = phase { return catalog.cardsById[id] }
         return nil
     }
 
-    // MARK: Turn: Roll → Move → Resolve → (optional Buy/Pass) → End
-    public mutating func rollDice() -> (steps: Int, effects: [Effect]) {
-        guard case .idle = phase else {
-            return (0, [.message("Invalid action: rollDice only in .idle")])
-        }
-        // Handle skip turns (e.g., job loss). We consume one skip and finish turn immediately.
+    public mutating func rollDice() -> (d1: Int, d2: Int, effects: [Effect]?) {
+        guard case .idle = phase else { return (0, 0, [.message("Invalid action")]) }
         if state.player.skipTurns > 0 {
+            let remaining = state.player.skipTurns
             state.player.skipTurns -= 1
             phase = .resolved
-            return (0, [.skipTurns(state.player.skipTurns + 1), .message("Turn skipped")])
+            return (0, 0, [.skipTurns(remaining), .message("Turn skipped")])
         }
-        let steps = rng.nextInt(1...6)
-        phase = .rolled(steps: steps)
-        return (steps, [.message("Rolled \(steps)")])
+        let d1 = rng.nextInt(1...6)
+        let d2 = rng.nextInt(1...6)
+        phase = .rolled(steps: d1 + d2)
+        return (d1, d2, [.message("Rolled \(d1), \(d2)")])
     }
 
-    // Move function
-    public mutating func move(by steps: Int) -> [Effect] {
-        guard case .rolled = phase else {
-            return [.message("Invalid action: move only after rollDice")]
-        }
+    public mutating func move(by steps: Int) -> [Effect]? {
+        guard case .rolled = phase else { return [.message("Invalid action")] }
         let track = state.player.onFastTrack ? ft : rr
-        guard !track.isEmpty else {
-            phase = .resolved
-            return [.message("Board loop is empty")]
+        guard !track.isEmpty else { phase = .resolved; return [.message("Board is empty")] }
+        
+        let newIndex = (state.player.positionIndex + steps)
+        var effects: [Effect] = []
+        if !state.player.onFastTrack && newIndex >= track.count {
+            effects.append(contentsOf: resolvePaycheck())
         }
-        // Wrap around the loop when at the end of the board (Rat Race of Fast Track)
-        let newIndex = (state.player.positionIndex + steps) % track.count
-        state.player.positionIndex = newIndex
-        let space = track[newIndex].type
+        
+        state.player.positionIndex = newIndex % track.count
+        let space = track[state.player.positionIndex].type
         phase = .landed(space)
-        return [.moved(to: newIndex), .message("Landed: \(space)")]
+        
+        effects.append(.moved(to: state.player.positionIndex))
+        effects.append(.message("Landed: \(space)"))
+        return effects
     }
+    
+    public mutating func resolveLanding() -> (effects: [Effect]?, pendingCardId: String?, pendingEvent: (any GameEvent)?) {
+        guard case .landed(let type) = phase else { return ([.message("Not landed")], nil, nil) }
 
-    public mutating func resolveLanding() -> (effects: [Effect], pendingDecisionCardId: String?) {
-        guard case .landed(let type) = phase else { return ([.message("Invalid action: not landed")], nil) }
+        // Decision-based spaces use cards
+        if type == .smallDeal || type == .bigDeal {
+             let (fx, cid) = drawDeal(from: state.decks.smallDeal)
+             return (fx, cid, nil)
+        }
 
+        // Automatic event spaces use the EventManager
+        if type == .market || type == .doodad || type == .expense {
+            let (effects, event) = eventManager.drawAndApply(to: &state, catalog: catalog)
+            phase = .resolved
+            return (effects, nil, event)
+        }
+
+        // Other spaces are handled by the switch
         switch type {
         case .paycheck:
-            let fx = resolvePaycheck()
-            phase = .resolved
-            return (fx, nil)
-
+            let fx = resolvePaycheck(); phase = .resolved; return (fx, nil, nil)
         case .payday:
-            let fx = resolvePayday()
-            phase = .resolved
-            return (fx, nil)
-
-        case .smallDeal:
-            return drawDeal(from: state.decks.smallDeal)
-
-        case .bigDeal:
-            return drawDeal(from: state.decks.bigDeal)
-
-        case .expense:
-            return applyOneShot(from: state.decks.expense)
-
-        case .market:
-            return applyOneShot(from: state.decks.market)
-
+            let fx = resolvePayday();   phase = .resolved; return (fx, nil, nil)
         case .jobLoss:
-            state.player.skipTurns = 2
-            phase = .resolved
-            return ([.skipTurns(2), .message("Job Loss: skip next 2 turns")], nil)
-
+            state.player.skipTurns = 2; phase = .resolved
+            return ([.skipTurns(2), .message("Job Loss: skip 2 turns")], nil, nil)
         case .dream:
-            return drawDream()
-
+            let (fx, cid) = drawDream()
+            return (fx, cid, nil)
         case .victory:
-            phase = .resolved
-            return ([.victory, .message("Victory!")], nil)
-
-        case .doodad:
-            // MVP: treat doodad like an expense draw.
-            return applyOneShot(from: state.decks.expense)
+            phase = .resolved; return ([.victory], nil, nil)
+        default:
+             phase = .resolved; return ([], nil, nil)
         }
     }
 
-    public mutating func apply(action: PlayerAction) -> [Effect] {
+    // THE FIX: This function is now correctly marked as 'mutating'
+    public mutating func apply(action: PlayerAction) -> [Effect]? {
         switch (phase, action) {
-
         case (.awaitingDecision(let cid), .buy(let id)) where id == cid:
             let card = catalog.cardsById[cid]!
+            // THE FIX: Corrected function call
             let fx = apply(card: card, purchase: true)
             phase = .resolved
             return fx
@@ -174,96 +153,78 @@ public struct GameEngine: GameEngineType {
         case (.awaitingDecision(let cid), .pass(let id)) where id == cid:
             phase = .resolved
             return [.message("Passed: \(catalog.cardsById[cid]?.title.en ?? cid)")]
+            
+        case (_, .takeLoan(let amount)):
+            state.player.cash += amount
+            state.player.bankLoan += amount
+            state.player.fixedExpenses += (amount / 1000) * 100
+            return [.cashDelta(amount), .message("Borrowed $\(amount)")]
+            
+        case (_, .repayLoan(let amount)):
+            guard state.player.cash >= amount, state.player.bankLoan > 0 else {
+                return [.message("Cannot repay loan.")]
+            }
+            let repayAmount = min(amount, state.player.bankLoan)
+            state.player.cash -= repayAmount
+            state.player.bankLoan -= repayAmount
+            state.player.fixedExpenses -= (repayAmount / 1000) * 100
+            if state.player.fixedExpenses < 0 { state.player.fixedExpenses = 0 }
+            return [.cashDelta(-repayAmount), .message("Repaid $\(repayAmount) of loan.")]
 
         case (_, .endTurn):
-            // If you later add turn-scoped modifiers, reset them here.
             phase = .idle
             return []
-
-        case (_, .rollDice):
-            // Convenience: forward rollDice() if user taps the wrong button.
-            let (s, fx) = rollDice()
-            return [.message("Auto-rerouted rollDice")] + fx + (s > 0 ? [] : [])
 
         default:
             return [.message("Invalid action for current phase")]
         }
     }
 
-    // MARK: - Space resolvers
-
-    // Paycheck = salary - fixedExpenses + passiveIncome. Also checks Rat Race escape.
+    // MARK: - Resolvers
     private mutating func resolvePaycheck() -> [Effect] {
         guard let prof = catalog.professionsById[state.player.professionId] else {
-            return [.message("Unknown profession"), .cashDelta(0)]
+            return [.message("Unknown profession")]
         }
-        // Net income this cycle:
-        let net = prof.salary - state.player.fixedExpenses + state.player.passiveIncome
+        let net = (prof.salary + state.player.passiveIncome) - state.player.fixedExpenses
         state.player.cash += net
-        var out: [Effect] = [.cashDelta(net), .message("Paycheck net: \(net)")]
+        var out: [Effect] = [.cashDelta(net), .message("Paycheck: $+\(net)")]
 
-        // Escape Rat Race if passive covers expenses.
         if !state.player.onFastTrack && state.player.passiveIncome >= state.player.fixedExpenses {
             state.player.onFastTrack = true
-            state.player.positionIndex = 0 // jump to FT1
+            state.player.positionIndex = 0
             out.append(.enteredFastTrack)
             out.append(.message("Escaped Rat Race!"))
         }
         return out
     }
 
-    // Fast Track payday = usually passive payout only (no salary/expenses).
     private mutating func resolvePayday() -> [Effect] {
         let delta = state.player.passiveIncome
         state.player.cash += delta
         return [.cashDelta(delta), .message("Payday +\(delta)")]
     }
 
-    // For deal spaces: pick a card and ask the player to Buy/Pass.
-    private mutating func drawDeal(from deckIds: [String]) -> (effects: [Effect], pendingDecisionCardId: String?) {
+    private mutating func drawDeal(from deckIds: [String]) -> (effects: [Effect]?, pendingDecisionCardId: String?) {
         let cards = deckIds.compactMap { catalog.cardsById[$0] }
-        guard !cards.isEmpty else {
-            phase = .resolved
-            return ([.message("No deals configured")], nil)
-        }
+        guard !cards.isEmpty else { phase = .resolved; return ([.message("No deals configured")], nil) }
         let card = weightedDraw(items: cards, weight: { max(1, $0.weight) }, rng: &rng)
         phase = .awaitingDecision(cardId: card.id)
         return ([.message("Deal: \(card.title.en)")], card.id)
     }
-
-    // For dream space: pick a dream; let the player buy to win.
-    private mutating func drawDream() -> (effects: [Effect], pendingDecisionCardId: String?) {
+    
+    private mutating func drawDream() -> (effects: [Effect]?, pendingDecisionCardId: String?) {
         guard let dreamIds = state.decks.dream, !dreamIds.isEmpty else {
-            phase = .resolved
-            return ([.message("No dreams configured")], nil)
+            phase = .resolved; return ([.message("No dreams configured")], nil)
         }
         let cards = dreamIds.compactMap { catalog.cardsById[$0] }
         let card = weightedDraw(items: cards, weight: { max(1, $0.weight) }, rng: &rng)
         phase = .awaitingDecision(cardId: card.id)
         return ([.message("Dream: \(card.title.en)")], card.id)
     }
-
-    // For expense/market: draw and apply immediately (no player decision).
-    private mutating func applyOneShot(from deckIds: [String]) -> (effects: [Effect], pendingDecisionCardId: String?) {
-        let cards = deckIds.compactMap { catalog.cardsById[$0] }
-        guard !cards.isEmpty else {
-            phase = .resolved
-            return ([.message("No cards configured")], nil)
-        }
-        let card = weightedDraw(items: cards, weight: { max(1, $0.weight) }, rng: &rng)
-        let fx = apply(card: card, purchase: false)
-        phase = .resolved
-        return (fx, nil)
-    }
-
-    // MARK: - Card application
-
-    // Apply the effects of a card. If `purchase == true`, charge cost + record asset.
-    // Returns a list of Effects for the UI to animate/log.
+    
     private mutating func apply(card: Card, purchase: Bool) -> [Effect] {
         var out: [Effect] = []
 
-        // Deals/Dreams: only pay cost when the player chooses Buy.
         if purchase {
             guard state.player.cash >= card.cost else { return [.message("Not enough cash")] }
             state.player.cash -= card.cost
@@ -271,53 +232,43 @@ public struct GameEngine: GameEngineType {
             out.append(.cashDelta(-card.cost))
             out.append(.message("Purchased: \(card.title.en)"))
         } else if card.type == .expense {
-            // Optional: respect card.cost for one-shot expense cards if you decide to use it.
             if card.cost > 0 {
                 state.player.cash -= card.cost
                 out.append(.cashDelta(-card.cost))
             }
         }
 
-        // Apply declarative effects in order.
         for e in card.effects {
             switch e.kind {
             case .cash:
                 state.player.cash += e.delta
                 out.append(.cashDelta(e.delta))
-
             case .passive:
                 state.player.passiveIncome += e.delta
                 out.append(.passiveDelta(e.delta))
-
             case .expenseFixed:
                 if e.tag == "percent" {
-                    // percentage increase: compute delta and apply
                     let inc = Int((Double(state.player.fixedExpenses) * Double(e.delta)) / 100.0)
                     state.player.fixedExpenses += inc
                     out.append(.expenseFixedDelta(inc))
                 } else {
                     state.player.fixedExpenses += e.delta
-                    // Clamp to zero to avoid negative expenses via sell/refund later.
                     if state.player.fixedExpenses < 0 { state.player.fixedExpenses = 0 }
                     out.append(.expenseFixedDelta(e.delta))
                 }
-
             case .modifier:
-                // MVP: just surface a message. If you want turn-scoped modifiers,
-                // store them in a small struct and apply in paycheck/payday, then clear on endTurn.
                 out.append(.message("Modifier: \(e.tag ?? "?") \(e.delta)"))
-
             case .message:
                 out.append(.message(card.desc.en))
             }
         }
 
-        // Final victory: dream purchase ends the game immediately.
         if purchase && card.type == .dream {
             out.append(.victory)
             out.append(.message("Dream achieved!"))
         }
-
         return out
     }
 }
+
+

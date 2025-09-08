@@ -1,0 +1,65 @@
+import SwiftUI
+
+struct EventPopUpView: View {
+    @Binding var isPresented: Bool
+    
+    // Random ads data
+    private let ads: [String] = [
+        " Buy the new EcoCar 2025 – Save fuel, save money!",
+        " Upgrade to the latest PhoneX Pro today!",
+        " Invest in real estate and watch your wealth grow!",
+        " Please give us(Random group 11) HD",
+        " I LOVE RMIT",
+        " AINT NO CLASS LIKE MR. TOM HUYNH CLASS",
+        " Nothing beats a Jet2 holiday, and right now you can save of 50 pounds person! That’s 200 pounds off for a family of 4!"
+    ]
+    
+    // Pick a random ad each time popup is shown
+    private var randomAd: String {
+        ads.randomElement() ?? "Special Deal – Don’t miss out!"
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.5)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    isPresented = false
+                }
+
+            VStack(spacing: 20) {
+                Text("Sponsored Ad")
+                    .font(.headline)
+                    .foregroundColor(.secondary)
+
+                Text(randomAd)
+                    .font(.title3)
+                    .multilineTextAlignment(.center)
+                    .padding()
+
+                Button(action: {
+                    isPresented = false
+                }) {
+                    Text("Close")
+                        .font(.headline)
+                        .padding()
+                        .background(Color.red)
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
+                }
+
+            }
+            .padding()
+            .background(.regularMaterial)
+            .cornerRadius(20)
+            .frame(maxWidth: 300)
+        }
+    }
+}
+
+struct EventPopUpView_Previews: PreviewProvider {
+    static var previews: some View {
+        EventPopUpView(isPresented: .constant(true))
+    }
+}
+

@@ -6,7 +6,7 @@
   Author: Nguyen Ngoc Minh Thu
   ID: s394127
   Created  date: 19/08/2025
-  Last modified: 23/08/2025 
+  Last modified: 23/08/2025
   Acknowledgement: Acknowledge the resources that you use here.
 */
 import SwiftUI
@@ -111,7 +111,11 @@ struct HowToPlayView: View {
         }
         .navigationBarHidden(true)
         .onAppear {
-            AudioManager.shared.playMusic(fileName: .menu)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                AudioManager.shared.playMusic(fileName: "bgm")
+
+
+            }
         }
     }
 }
@@ -172,3 +176,4 @@ struct HowToPlayView_Previews: PreviewProvider {
         HowToPlayView()
     }
 }
+

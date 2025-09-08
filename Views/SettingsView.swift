@@ -1,14 +1,3 @@
-/*
-  RMIT University Vietnam
-  Course: COSC3062|COSC3063 iPhone Software Engineering
-  Semester: 2025B
-  Assessment: Assignment 2
-  Author: Nguyen Ngoc Minh Thu
-  ID: s394127
-  Created  date: 19/08/2025 (e.g. 31/07/2023)
-  Last modified: 20/08/2025 (e.g. 05/08/2023)
-  Acknowledgement: Acknowledge the resources that you use here.
-*/
 import SwiftUI
 import PhotosUI
 
@@ -19,15 +8,16 @@ struct GameSettingsView: View {
     @AppStorage("playerName") private var playerName: String = "Player 1"
     @AppStorage("gameDifficulty") private var selectedDifficulty: String = "Medium"
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
-    @AppStorage("appLanguage") private var selectedLanguage: String = "English" // Language preference
+    @AppStorage("appLanguage") private var selectedLanguage: String = "English"
+    @AppStorage("isMusicMuted") private var isMusicMuted: Bool = false  // New property
     
     // State for avatar selection
     @State private var avatarItem: PhotosPickerItem? = nil
     @State private var avatarImage: Image? = nil
 
     let difficultyLevels = ["Easy", "Medium", "Hard"]
-    let languages = ["English", "Tiếng Việt"] // Available languages
-    
+    let languages = ["English", "Tiếng Việt"]
+
     var difficultyDescription: String {
         switch selectedDifficulty {
         case "Easy":
@@ -36,19 +26,19 @@ struct GameSettingsView: View {
             return "The standard experience. A balanced mix of challenges and opportunities, just like the real world."
         case "Hard":
             return "For seasoned players! You'll start with less cash and face tougher financial hurdles. A true test of your strategy."
-        default:
-            return ""
+        default: return ""
         }
     }
-    
+
     var body: some View {
         ZStack {
-            // MARK: - Themed Background
-            LinearGradient(colors: [Color(red: 0.1, green: 0.2, blue: 0.3), Color(red: 0.3, green: 0.1, blue: 0.4)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color(red: 0.1, green: 0.2, blue: 0.3),
+                                    Color(red: 0.3, green: 0.1, blue: 0.4)],
+                           startPoint: .top, endPoint: .bottom)
                 .edgesIgnoringSafeArea(.all)
-            
+
             VStack(spacing: 15) {
-                // MARK: - Custom Header
+                // Header
                 HStack {
                     Button {
                         presentationMode.wrappedValue.dismiss()
@@ -57,14 +47,17 @@ struct GameSettingsView: View {
                             .font(.title)
                             .foregroundColor(.white.opacity(0.8))
                     }
+
                     Spacer()
+
                     Text("SETTINGS")
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundColor(.white)
+
                     Spacer()
+
                     Button("Save") {
-                        // Logic to save profile changes would go here
                         presentationMode.wrappedValue.dismiss()
                     }
                     .font(.headline)
@@ -74,7 +67,7 @@ struct GameSettingsView: View {
 
                 ScrollView {
                     VStack(spacing: 20) {
-                        // MARK: - Profile Card
+                        // Player Profile
                         SettingsCardView(title: "Player Profile", icon: "person.fill") {
                             HStack(spacing: 20) {
                                 PhotosPicker(selection: $avatarItem, matching: .images) {
@@ -104,7 +97,7 @@ struct GameSettingsView: View {
                                         }
                                     }
                                 }
-                                
+
                                 TextField("Player Name", text: $playerName)
                                     .padding()
                                     .background(.black.opacity(0.2))
@@ -113,27 +106,27 @@ struct GameSettingsView: View {
                             }
                         }
 
-                        // MARK: - Game Settings Card
+                        // Game Settings
                         SettingsCardView(title: "Game", icon: "gamecontroller.fill") {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Difficulty")
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
-                                
+
                                 HStack(spacing: 10) {
                                     ForEach(difficultyLevels, id: \.self) { level in
                                         DifficultyButton(level: level, selectedLevel: $selectedDifficulty)
                                     }
                                 }
-                                
+
                                 Text(difficultyDescription)
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                                     .padding(.top, 5)
                             }
                         }
-                        
-                        // MARK: - Language Card (NEW)
+
+                        // Language
                         SettingsCardView(title: "Language", icon: "globe") {
                             Picker("Language", selection: $selectedLanguage) {
                                 ForEach(languages, id: \.self) { lang in
@@ -143,12 +136,31 @@ struct GameSettingsView: View {
                             .pickerStyle(SegmentedPickerStyle())
                         }
 
-                        // MARK: - Appearance Card
+                        // Appearance
                         SettingsCardView(title: "Appearance", icon: "sparkles") {
                             Toggle(isOn: $isDarkMode) {
                                 Text("Enable Dark Mode")
                             }
                             .tint(.accentColor)
+                        }
+
+                        // Music Control
+                        SettingsCardView(title: "Audio", icon: "speaker.wave.2.fill") {
+                            Toggle(isOn: $isMusicMuted) {
+                                Text("Mute Background Music")
+                            }
+                            .tint(.accentColor)
+                            .onChange(of: isMusicMuted) { muted in
+                                if muted {
+                                    AudioManager.shared.stopMusic()
+                                } else {
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                        AudioManager.shared.playMusic(fileName: "bgm")
+
+
+                                    }
+                                }
+                            }
                         }
                     }
                     .padding()
@@ -160,15 +172,13 @@ struct GameSettingsView: View {
     }
 }
 
-// MARK: - Custom Difficulty Button
+// Difficulty Button
 struct DifficultyButton: View {
     let level: String
     @Binding var selectedLevel: String
-    
-    private var isSelected: Bool {
-        level == selectedLevel
-    }
-    
+
+    private var isSelected: Bool { level == selectedLevel }
+
     private var color: Color {
         switch level {
         case "Easy": return .green
@@ -177,11 +187,9 @@ struct DifficultyButton: View {
         default: return .gray
         }
     }
-    
+
     var body: some View {
-        Button(action: {
-            selectedLevel = level
-        }) {
+        Button(action: { selectedLevel = level }) {
             VStack {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
@@ -199,8 +207,7 @@ struct DifficultyButton: View {
     }
 }
 
-
-// MARK: - Reusable Settings Card Helper
+// Settings Card Helper
 struct SettingsCardView<Content: View>: View {
     let title: String
     let icon: String
@@ -216,7 +223,7 @@ struct SettingsCardView<Content: View>: View {
                     .fontWeight(.bold)
             }
             .foregroundColor(.secondary)
-            
+
             content
         }
         .padding()
@@ -224,7 +231,6 @@ struct SettingsCardView<Content: View>: View {
         .cornerRadius(20)
     }
 }
-
 
 struct GameSettingsView_Previews: PreviewProvider {
     static var previews: some View {

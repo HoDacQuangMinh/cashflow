@@ -58,22 +58,24 @@ class FirebaseService {
     }
 }
 
-// Mock Audio Manager
-// This class prevents crashes if don't have audio files yet.
-class AudioManager {
-    static let shared = AudioManager()
-    enum Music: String { case menu, game }
+// MockAudioManager.swift
+import Foundation
+
+class MockAudioManager {
+    static let shared = MockAudioManager()
+    
+    enum Music: String { case menu, game, bgm }
     enum SoundEffect: String { case buttonClick, diceRoll, cashRegister, gameWin, gameLose }
     
     func playMusic(fileName: Music) {
-        print("AudioManager: Pretending to play music - \(fileName.rawValue)")
+        print("MockAudioManager: Pretending to play music - \(fileName.rawValue)")
     }
     
     func stopMusic() {
-        print("AudioManager: Pretending to stop music.")
+        print("MockAudioManager: Pretending to stop music.")
     }
     
     func playSoundEffect(sound: SoundEffect) {
-        print("AudioManager: Pretending to play sound effect - \(sound.rawValue)")
+        print("MockAudioManager: Pretending to play sound effect - \(sound.rawValue)")
     }
 }

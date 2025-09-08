@@ -22,14 +22,10 @@ struct MenuView: View {
         NavigationView {
             ZStack {
                 // MARK: - Adaptive Background
-                // This now uses the standard system background which adapts to light/dark mode
                 Color(UIColor.systemGroupedBackground).edgesIgnoringSafeArea(.all)
-                
-                // A subtle gradient that works in both light and dark mode
                 LinearGradient(colors: [Color.accentColor.opacity(0.2), .clear], startPoint: .top, endPoint: .bottom)
                     .edgesIgnoringSafeArea(.all)
                 
-                // The faint bar chart icons from your design, now adaptive
                 Image(systemName: "chart.bar.xaxis")
                     .font(.system(size: 250))
                     .foregroundColor(.primary.opacity(0.05))
@@ -42,38 +38,57 @@ struct MenuView: View {
                     VStack {
                         Text("CASHFLOW")
                             .font(.system(size: 50, weight: .heavy, design: .rounded))
-                            .foregroundColor(.primary) // Adaptive color
+                            .foregroundColor(.primary)
                         Text("Your journey to financial freedom starts now!")
                             .font(.subheadline)
-                            .foregroundColor(.secondary) // Adaptive color
+                            .foregroundColor(.secondary)
                     }
                     .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
                     
                     Spacer()
 
-                    // MARK: - Stylized Menu Buttons
-                    VStack(spacing: 15) {
-                        NavigationLink(destination: GameView()) {
-                            FunMenuButton(title: "Start New Game", icon: "play.circle.fill", color: .green)
-                        }
-                        
-                        NavigationLink(destination: GameView()) {
-                            FunMenuButton(title: "Continue", icon: "arrow.right.circle.fill", color: .blue, disabled: !menuViewModel.hasSavedGame)
-                        }
-                        .disabled(!menuViewModel.hasSavedGame)
-                        
-                        NavigationLink(destination: LeaderboardView()) {
-                            FunMenuButton(title: "Leaderboard", icon: "star.fill", color: .yellow)
-                        }
-                        
-                        NavigationLink(destination: HowToPlayView()) {
-                            FunMenuButton(title: "How To Play", icon: "questionmark.circle.fill", color: .orange)
-                        }
-                        
-                        NavigationLink(destination: GameSettingsView()) {
-                            FunMenuButton(title: "Settings", icon: "gearshape.fill", color: .gray)
-                        }
+                    // MARK: - Menu Buttons
+
+                    NavigationLink(destination: GameView().onAppear {
+                        AudioManager.shared.stopMusic() // Stop menu BGM when entering game
+                    }) {
+                        FunMenuButton(title: "Start New Game", icon: "play.circle.fill", color: .green)
                     }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AudioManager.shared.playSoundEffect(fileName: "start") 
+                    })
+
+                    NavigationLink(destination: GameView().onAppear {
+                        AudioManager.shared.stopMusic()
+                    }) {
+                        FunMenuButton(title: "Continue", icon: "arrow.right.circle.fill", color: .blue, disabled: !menuViewModel.hasSavedGame)
+                    }
+                    .disabled(!menuViewModel.hasSavedGame)
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AudioManager.shared.playSoundEffect(fileName: "start")
+                    })
+
+                    NavigationLink(destination: LeaderboardView()) {
+                        FunMenuButton(title: "Leaderboard", icon: "star.fill", color: .yellow)
+                    }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AudioManager.shared.playSoundEffect(fileName: "start")
+                    })
+
+                    NavigationLink(destination: HowToPlayView()) {
+                        FunMenuButton(title: "How To Play", icon: "questionmark.circle.fill", color: .orange)
+                    }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AudioManager.shared.playSoundEffect(fileName: "start")
+                    })
+
+                    NavigationLink(destination: GameSettingsView()) {
+                        FunMenuButton(title: "Settings", icon: "gearshape.fill", color: .gray)
+                    }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AudioManager.shared.playSoundEffect(fileName: "start")
+                    })
+
                     .padding()
                     .scaleEffect(isAnimating ? 1.0 : 0.9)
                     .opacity(isAnimating ? 1.0 : 0.0)
@@ -100,16 +115,23 @@ struct MenuView: View {
                         }
                     }
                     .font(.headline)
-                    .foregroundColor(.primary.opacity(0.8)) // Adaptive color
+                    .foregroundColor(.primary.opacity(0.8))
                     .padding(30)
                 }
             }
             .navigationBarHidden(true)
             .onAppear {
-                AudioManager.shared.playMusic(fileName: .menu)
+                // Play menu BGM if music is not muted
+                if !UserDefaults.standard.bool(forKey: "isMusicMuted") {
+                    AudioManager.shared.playMusic(fileName: "bgm")
+                }
                 withAnimation(.spring(response: 0.7, dampingFraction: 0.6)) {
                     isAnimating = true
                 }
+            }
+            .onDisappear {
+                // Stop menu music when leaving menu
+                AudioManager.shared.stopMusic()
             }
         }
     }
@@ -133,9 +155,7 @@ struct FunMenuButton: View {
         }
         .padding()
         .foregroundColor(.white)
-        .background(
-            (disabled ? Color.gray.opacity(0.5) : color)
-        )
+        .background(disabled ? Color.gray.opacity(0.5) : color)
         .cornerRadius(15)
         .shadow(color: color.opacity(0.3), radius: 5, y: 3)
     }
@@ -143,7 +163,7 @@ struct FunMenuButton: View {
 
 struct MenuView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView()
+        MenuView()
             .environmentObject(AuthViewModel())
     }
 }

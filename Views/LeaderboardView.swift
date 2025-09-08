@@ -5,7 +5,7 @@
   Assessment: Assignment 2
   Author: Nguyen Ngoc Minh Thu
   ID: s394127
-  Created  date: 19/08/2025 
+  Created  date: 19/08/2025
   Last modified: 23/08/2025
   Acknowledgement: Acknowledge the resources that you use here.
 */
@@ -122,7 +122,10 @@ struct LeaderboardView: View {
         }
         .navigationBarHidden(true)
         .onAppear {
-             AudioManager.shared.playMusic(fileName: .menu)
+            AudioManager.shared.playMusic(fileName: "bgm")
+
+
+
         }
     }
 }
@@ -220,3 +223,4 @@ struct LeaderboardView_Previews: PreviewProvider {
         LeaderboardView()
     }
 }
+

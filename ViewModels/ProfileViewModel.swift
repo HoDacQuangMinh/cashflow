@@ -1,9 +1,14 @@
-//
-//  ProfileViewModel.swift
-//  cashflow
-//
-//  Created by Minh Quang on 20/8/25.
-//
+/*
+  RMIT University Vietnam
+  Course: COSC3062|COSC3063 iPhone Software Engineering
+  Semester: 2025B
+  Assessment: Assignment 2
+  Author: Ho Dac Quang Minh
+  ID: s3893444
+  Created  date: 20/08/2025
+  Last modified: 20/08/2025
+  Acknowledgement: Acknowledge the resources that you use here.
+*/
 import Foundation
 import UIKit 
 import Combine

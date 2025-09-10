@@ -16,12 +16,12 @@ struct EventPopUpView: View {
     
     // Random ads data
     private let ads: [String] = [
-        " Buy the new EcoCar 2025 – Save fuel, save money!",
-        " Upgrade to the latest PhoneX Pro today!",
+        " Buy the new Vinfast 2025 – Save fuel, save money!",
+        " Upgrade to the latest BPhone Pro Max today!",
         " Invest in real estate and watch your wealth grow!",
         " Please give us(Random group 11) HD",
         " I LOVE RMIT",
-        " AINT NO CLASS LIKE MR. TOM HUYNH CLASS",
+        " AINT NO CLASS LIKE A MR. TOM HUYNH'S CLASS",
         " Nothing beats a Jet2 holiday, and right now you can save of 50 pounds per person! That’s 200 pounds off for a family of 4!"
     ]
     

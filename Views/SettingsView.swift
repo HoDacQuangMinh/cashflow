@@ -1,3 +1,14 @@
+/*
+  RMIT University Vietnam
+  Course: COSC3062|COSC3063 iPhone Software Engineering
+  Semester: 2025B
+  Assessment: Assignment 2
+  Author: Nguyen Ngoc Minh Thu
+  ID: s3893444
+  Created  date: 20/08/2025
+  Last modified: 09/09/2025
+  Acknowledgement: Based on Cashflow game rules
+*/
 import SwiftUI
 import PhotosUI
 

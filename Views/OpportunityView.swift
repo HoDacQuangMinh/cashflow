@@ -5,8 +5,8 @@
   Assessment: Assignment 2
   Author: Nguyen Ngoc Minh Thu
   ID: s394127
-  Created  date: 19/08/2025 (e.g. 31/07/2023)
-  Last modified: 20/08/2025 (e.g. 05/08/2023)
+  Created  date: 19/08/2025
+  Last modified: 20/08/2025
   Acknowledgement: Acknowledge the resources that you use here.
 */
 import SwiftUI
@@ -42,7 +42,7 @@ struct OpportunityView: View {
                 }
                 .font(.title2)
                 
-                // Displaying the first effect of the card (e.g., passive income)
+                // Displaying the first effect of the card 
                 if let effect = card.effects.first {
                     HStack {
                         Text("\(effect.kind.rawValue.capitalized):")

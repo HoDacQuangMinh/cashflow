@@ -121,3 +121,4 @@ struct LoanView_Previews: PreviewProvider {
             .environmentObject(GameViewModel()) // For preview
     }
 }
+

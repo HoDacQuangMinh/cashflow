@@ -1,3 +1,14 @@
+/*
+  RMIT University Vietnam
+  Course: COSC3062|COSC3063 iPhone Software Engineering
+  Semester: 2025B
+  Assessment: Assignment 2
+  Author: Ho Dac Quang Minh
+  ID: s3893444
+  Created  date: 20/08/2025
+  Last modified: 09/09/2025
+  Acknowledgement: Based on Cashflow game rules
+*/
 import SwiftUI
 
 struct EventPopUpView: View {
@@ -11,7 +22,7 @@ struct EventPopUpView: View {
         " Please give us(Random group 11) HD",
         " I LOVE RMIT",
         " AINT NO CLASS LIKE MR. TOM HUYNH CLASS",
-        " Nothing beats a Jet2 holiday, and right now you can save of 50 pounds person! That’s 200 pounds off for a family of 4!"
+        " Nothing beats a Jet2 holiday, and right now you can save of 50 pounds per person! That’s 200 pounds off for a family of 4!"
     ]
     
     // Pick a random ad each time popup is shown
